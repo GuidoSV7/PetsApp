@@ -97,7 +97,7 @@ describe('coat pattern through the real application and shared pipe', () => {
     return body ? req.send(body) : req;
   }
 
-  it('returns solid on a new persisted pet', async () => {
+  it('returns the default shape without persisting a first-seen guest key', async () => {
     const state = await http('get', '/pet/state');
     expect(state.status).toBe(200);
     expect(state.body).toEqual(initial);
@@ -179,6 +179,10 @@ describe('coat pattern through the real application and shared pipe', () => {
   ])(
     'rejects pattern %s without changing existing or creating missing state',
     async (pattern, errorBody) => {
+      await fixture!.client.query(
+        'INSERT INTO pet_states (guest_key) VALUES ($1)',
+        [GUEST],
+      );
       expect((await http('get', '/pet/state')).body).toEqual(initial);
       const repo = new DrizzlePetRepository(fixture!.db);
       const row = await repo.findByGuestKey(GUEST);
@@ -201,6 +205,10 @@ describe('coat pattern through the real application and shared pipe', () => {
   );
 
   it('returns solid for a raw zebra row without repairing storage', async () => {
+    await fixture!.client.query(
+      'INSERT INTO pet_states (guest_key) VALUES ($1)',
+      [GUEST],
+    );
     expect((await http('get', '/pet/state')).body).toEqual(initial);
     await fixture!.client.query(
       'UPDATE pet_states SET coat_pattern=$1 WHERE guest_key=$2',

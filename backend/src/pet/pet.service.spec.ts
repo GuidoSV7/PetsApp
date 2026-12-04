@@ -35,31 +35,31 @@ describe('PetService (drizzle)', () => {
   });
 
   it('rejects a bad guest key', async () => {
-    await expect(service.getOrCreate('nope')).rejects.toBeInstanceOf(
+    await expect(service.getState('nope')).rejects.toBeInstanceOf(
       BadRequestException,
     );
   });
 
-  it('creates default state for a new guest', async () => {
-    const state = await service.getOrCreate(GUEST);
+  it('serves the default state for a new guest without persisting', async () => {
+    const state = await service.getState(GUEST);
     expect(state.coins).toBe(STARTING_COINS);
     expect(state.mood).toBe('Feliz');
     expect(state.statusKey).toBe('idle');
     expect(state.coat.pattern).toBe('solid');
   });
 
-  it('persists feed across getOrCreate', async () => {
-    await service.getOrCreate(GUEST);
+  it('persists a feed made on a first write', async () => {
+    await service.getState(GUEST);
     const fed = await service.applyAction(GUEST, 'feed');
     expect(fed.coins).toBe(0);
     expect(fed.needs.hunger).toBe(90);
-    const again = await service.getOrCreate(GUEST);
+    const again = await service.getState(GUEST);
     expect(again.coins).toBe(fed.coins);
     expect(again.needs.hunger).toBe(90);
   });
 
   it('repeated feeding remains free at zero coins', async () => {
-    await service.getOrCreate(GUEST);
+    await service.getState(GUEST);
     for (let i = 0; i < 6; i++) {
       await service.applyAction(GUEST, 'feed');
     }
@@ -73,13 +73,17 @@ describe('PetService (drizzle)', () => {
     'reads legacy broke balance %s as idle without saving',
     async (coins) => {
       const repo = new DrizzlePetRepository(testDb.db);
-      await service.getOrCreate(GUEST);
+      // Seed the persisted row; GET /pet/state no longer creates one.
+      await testDb.client.query(
+        'INSERT INTO pet_states (guest_key) VALUES ($1)',
+        [GUEST],
+      );
       await testDb.client.query(
         'UPDATE pet_states SET coins=$1, status_key=$2 WHERE guest_key=$3',
         [coins, 'broke', GUEST],
       );
       const before = await repo.findByGuestKey(GUEST);
-      const state = await service.getOrCreate(GUEST);
+      const state = await service.getState(GUEST);
       expect(state).toEqual({
         coins,
         needs: before!.needs,
@@ -96,7 +100,7 @@ describe('PetService (drizzle)', () => {
         needs: { ...state.needs, hunger: 90 },
         statusKey: 'fed',
       });
-      expect(await service.getOrCreate(GUEST)).toEqual(fed);
+      expect(await service.getState(GUEST)).toEqual(fed);
     },
   );
 
@@ -124,7 +128,7 @@ describe('PetService (drizzle)', () => {
   });
 
   it('applies coat colors', async () => {
-    await service.getOrCreate(GUEST);
+    await service.getState(GUEST);
     const state = await service.setCoat(GUEST, {
       primary: '#AABBCC',
       secondary: '#DDEEFF',
@@ -136,7 +140,7 @@ describe('PetService (drizzle)', () => {
   });
 
   it('persists calico and preserves it on a later colors-only save', async () => {
-    const initial = await service.getOrCreate(GUEST);
+    const initial = await service.getState(GUEST);
     const colors = {
       primary: '#AABBCC',
       secondary: '#DDEEFF',
@@ -155,7 +159,7 @@ describe('PetService (drizzle)', () => {
     expect(
       await service.setCoat(GUEST, { ...colors, pattern: 'calico' }),
     ).toEqual(expected);
-    expect(await service.getOrCreate(GUEST)).toEqual(expected);
+    expect(await service.getState(GUEST)).toEqual(expected);
     const nextColors = {
       primary: '#112233',
       secondary: '#445566',
@@ -163,14 +167,14 @@ describe('PetService (drizzle)', () => {
     };
     const again = { ...expected, coat: { ...nextColors, pattern: 'calico' } };
     expect(await service.setCoat(GUEST, nextColors)).toEqual(again);
-    expect(await service.getOrCreate(GUEST)).toEqual(again);
+    expect(await service.getState(GUEST)).toEqual(again);
   });
 
   it.each(['striped', null])(
     'rejects direct invalid pattern %s without mutating or creating rows',
     async (pattern) => {
       const repo = new DrizzlePetRepository(testDb.db);
-      const before = await service.getOrCreate(GUEST);
+      const before = await service.getState(GUEST);
       const row = await repo.findByGuestKey(GUEST);
       const input = {
         primary: '#112233',
@@ -188,7 +192,7 @@ describe('PetService (drizzle)', () => {
           },
         });
       }
-      expect(await service.getOrCreate(GUEST)).toEqual(before);
+      expect(await service.getState(GUEST)).toEqual(before);
       expect(await repo.findByGuestKey(GUEST)).toEqual(row);
       expect(await repo.findByGuestKey(missing)).toBeNull();
     },
@@ -217,13 +221,13 @@ describe('PetService (drizzle)', () => {
       statusKey: 'renamed',
     };
     expect(await service.rename(GUEST, 'Luna')).toEqual(named);
-    expect(await service.getOrCreate(GUEST)).toEqual(named);
+    expect(await service.getState(GUEST)).toEqual(named);
     expect(named.coat.pattern).toBe('pointed');
     expect(named.coins).toBe(STARTING_COINS);
   });
 
   it('renames repeatedly for free', async () => {
-    await service.getOrCreate(GUEST);
+    await service.getState(GUEST);
     const first = await service.rename(GUEST, 'Luna');
     expect(first.name).toBe('Luna');
     expect(first.renameCount).toBe(1);
@@ -235,6 +239,6 @@ describe('PetService (drizzle)', () => {
     expect(second.coins).toBe(0);
     const third = await service.rename(GUEST, 'Sol');
     expect(third).toEqual({ ...second, name: 'Sol', renameCount: 3 });
-    expect(await service.getOrCreate(GUEST)).toEqual(third);
+    expect(await service.getState(GUEST)).toEqual(third);
   });
 });

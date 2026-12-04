@@ -69,6 +69,14 @@ describe('free care HTTP contract', () => {
     return body ? req.send(body) : req;
   }
 
+  /** Seeds a persisted row directly; GET /pet/state no longer creates one. */
+  function seedGuestRow(guest = GUEST): Promise<unknown> {
+    return fixture.client.query(
+      'INSERT INTO pet_states (guest_key) VALUES ($1)',
+      [guest],
+    );
+  }
+
   it('creates zero coins with the unchanged complete guest API shape', async () => {
     const response = await http('get', '/pet/state');
     expect(response.status).toBe(200);
@@ -78,7 +86,7 @@ describe('free care HTTP contract', () => {
   it.each([0, 5, 37])(
     'persists repeated care and renames without spending balance %s',
     async (coins) => {
-      await http('get', '/pet/state');
+      await seedGuestRow();
       await fixture.client.query(
         'UPDATE pet_states SET coins=$1, hunger=10 WHERE guest_key=$2',
         [coins, GUEST],
@@ -118,7 +126,7 @@ describe('free care HTTP contract', () => {
   );
 
   it('maps legacy broke to idle without changing any stored column', async () => {
-    await http('get', '/pet/state');
+    await seedGuestRow();
     await fixture.client.query(
       "UPDATE pet_states SET status_key='broke', coins=37 WHERE guest_key=$1",
       [GUEST],
@@ -134,7 +142,7 @@ describe('free care HTTP contract', () => {
   });
 
   it('preserves exact validation errors and leaves existing rows and counters unchanged', async () => {
-    await http('get', '/pet/state');
+    await seedGuestRow();
     const before = (await fixture.client.query('SELECT * FROM pet_states'))
       .rows;
     for (const [path, body, message] of [

@@ -66,7 +66,7 @@ describe('pet reliability under concurrency (HTTP)', () => {
   }
 
   describe('first write (S1)', () => {
-    it('answers concurrent first requests with the same pet row, one row stored, no 500', async () => {
+    it('answers concurrent read-only GETs identically without persisting', async () => {
       const responses = await Promise.all(
         Array.from({ length: 12 }, () => http('get', '/pet/state')),
       );
@@ -78,7 +78,36 @@ describe('pet reliability under concurrency (HTTP)', () => {
       const count = await fixture.client.query(
         'SELECT count(*)::int AS n FROM pet_states',
       );
+      expect(count.rows[0].n).toBe(0);
+    });
+
+    it('answers concurrent first written pets with one row stored, no 500', async () => {
+      const responses = await Promise.all(
+        Array.from({ length: 12 }, () => http('post', '/pet/actions/pet')),
+      );
+      for (const response of responses) {
+        expect(response.status).toBe(201);
+      }
+      const count = await fixture.client.query(
+        'SELECT count(*)::int AS n FROM pet_states',
+      );
       expect(count.rows[0].n).toBe(1);
+      const final = await http('get', '/pet/state');
+      expect(final.status).toBe(200);
+      expect(final.body).toEqual({
+        coins: 0,
+        needs: { hunger: 72, fun: 100, energy: 65, hygiene: 78 },
+        coat: {
+          primary: '#8a8a8e',
+          secondary: '#b4b4b8',
+          accent: '#c9a0a8',
+          pattern: 'solid',
+        },
+        statusKey: 'petted',
+        name: 'Michi',
+        renameCount: 0,
+        mood: 'Feliz',
+      });
     });
   });
 
@@ -164,10 +193,12 @@ describe('pet reliability under concurrency (HTTP)', () => {
       await vanishApp.init();
       try {
         const server = vanishApp.getHttpServer();
+        // Materialize the row through a write (GET no longer persists),
+        // then verify the vanished-row answer on the next write.
         await request(server)
-          .get('/pet/state')
+          .post('/pet/actions/pet')
           .set('X-Pet-Guest-Key', GUEST)
-          .expect(200);
+          .expect(201);
 
         const response = await request(server)
           .post('/pet/actions/pet')

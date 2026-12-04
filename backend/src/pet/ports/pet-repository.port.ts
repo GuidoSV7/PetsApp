@@ -24,11 +24,23 @@ export type PetStateWrite = {
   renameCount: number;
 };
 
-/** The pet row is gone when an update expected it (mapped to 404 upstream). */
+/** The row is gone when an update expected it (mapped to 404 upstream). */
 export class PetStateMissingError extends Error {
   constructor(guestKey: string) {
     super(`pet state missing for guest ${guestKey}`);
     this.name = 'PetStateMissingError';
+  }
+}
+
+/**
+ * Raised by the repository when the bounded guest table refuses to create a
+ * new row because the global cap (PET_GUEST_STATE_MAX_ROWS) is reached;
+ * mapped to 503 upstream. Existing rows keep working at the cap.
+ */
+export class PetStateCapacityError extends Error {
+  constructor(readonly cap: number) {
+    super(`pet_states reached its guest-row cap of ${cap}`);
+    this.name = 'PetStateCapacityError';
   }
 }
 
