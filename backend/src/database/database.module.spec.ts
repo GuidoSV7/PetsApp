@@ -74,6 +74,21 @@ describe('DatabaseModule', () => {
     });
   });
 
+  // The Docker image only sets ENV NODE_ENV=production (no PROD, no
+  // DATABASE_SSL), so NODE_ENV must flow from ConfigService into the SSL
+  // resolver chain: resolveDrizzleCredentials -> resolvePgSsl.
+  it('enables SSL with only NODE_ENV=production (Docker image shape)', async () => {
+    await build({ ...base, NODE_ENV: 'production' });
+    expect(poolInstances[0].options).toMatchObject({
+      ssl: { rejectUnauthorized: true },
+    });
+  });
+
+  it('keeps SSL off in a non-production NODE_ENV without PROD', async () => {
+    await build({ ...base, NODE_ENV: 'development' });
+    expect(poolInstances[0].options).toMatchObject({ ssl: false });
+  });
+
   it('honors DB_CONNECTION_TIMEOUT_MS', async () => {
     await build({ ...base, DB_CONNECTION_TIMEOUT_MS: '1500' });
     expect(poolInstances[0].options.connectionTimeoutMillis).toBe(1500);
