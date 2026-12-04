@@ -38,6 +38,9 @@ export class DatabasePoolShutdown implements OnApplicationShutdown {
       useFactory: (config: ConfigService): pg.Pool => {
         const { url, ssl } = resolveDrizzleCredentials({
           DATABASE_URL: config.get<string>('DATABASE_URL'),
+          // resolvePgSsl enables SSL on production (NODE_ENV or PROD); the
+          // default Docker image sets only NODE_ENV=production.
+          NODE_ENV: config.get<string>('NODE_ENV'),
           PROD: config.get<string>('PROD'),
           DATABASE_SSL: config.get<string>('DATABASE_SSL'),
           DATABASE_SSL_CA: config.get<string>('DATABASE_SSL_CA'),
