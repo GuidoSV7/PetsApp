@@ -178,7 +178,7 @@ export class AuthService {
 
     const email = normalizeEmail(profile.email);
     let user = await this.userRepository.findByEmail(email);
-    const freshlyCreated = !user;
+    let freshlyCreated = !user;
     if (!user) {
       const password = await bcrypt.hash(
         randomBytes(32).toString('hex'),
@@ -197,6 +197,10 @@ export class AuthService {
       } catch (error) {
         if (pgErrorCode(error) === UNIQUE_VIOLATION) {
           user = await this.userRepository.findByEmail(email);
+          // S2: the unique violation proves the row pre-existed (the
+          // register∥google race): recompute so the S1 block below runs
+          // even though our create lost the insert.
+          freshlyCreated = false;
         } else {
           throw error;
         }
