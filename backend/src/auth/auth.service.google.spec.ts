@@ -6,11 +6,19 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { USER_REPOSITORY } from '../users/ports/user-repository.port.js';
+import type {
+  UserData,
+  UserListFilter,
+  UserPublicRow,
+  UserRepository,
+  UserRow,
+} from '../users/ports/user-repository.port.js';
 import { InMemoryUserRepository } from '../users/testing/in-memory-user.repository.js';
 import { UserRole } from '../users/enums/user-role.enum.js';
 import { userData } from '../users/testing/user-repository.fixtures.js';
 import {
   AuthService,
+  INVALID_CREDENTIALS,
   GOOGLE_INVALID,
   GOOGLE_UNVERIFIED,
 } from './auth.service.js';
@@ -165,5 +173,131 @@ describe('AuthService loginWithGoogle', () => {
     expect(storedUser.password).toBe(before.password);
     expect(storedUser.isVerified).toBe(before.isVerified);
     expect(storedUser.tokenVersion).toBe(before.tokenVersion);
+  });
+});
+
+/**
+ * Deterministic service-level race (S2): POST /auth/register wins the
+ * insert between Google's initial `findByEmail` (answers null) and
+ * Google's `create`, so `create` rejects with a unique violation and the
+ * flow must re-find the register-inserted row.
+ */
+class RegisterWinsRaceRepository implements UserRepository {
+  private readonly users = new InMemoryUserRepository();
+  private googleFindDone = false;
+
+  constructor(
+    private readonly registerEmail: string,
+    private readonly registerPasswordHash: string,
+  ) {}
+
+  findByEmail(email: string): Promise<UserRow | null> {
+    if (!this.googleFindDone) {
+      // Google is the first caller and runs before register's insert lands.
+      this.googleFindDone = true;
+      return Promise.resolve(null);
+    }
+    return this.users.findByEmail(email);
+  }
+
+  create(data: UserData): Promise<UserRow> {
+    if (this.googleFindDone) {
+      // The concurrent register insert completes before google's create.
+      void this.users.create(
+        userData({
+          email: this.registerEmail,
+          password: this.registerPasswordHash,
+          name: 'Register Account',
+          role: UserRole.MEMBER,
+        }),
+      );
+    }
+    return this.users.create(data);
+  }
+
+  findById(id: string): Promise<UserRow | null> {
+    return this.users.findById(id);
+  }
+
+  findPublicById(id: string): Promise<UserPublicRow | null> {
+    return this.users.findPublicById(id);
+  }
+
+  findMany(filter?: UserListFilter): Promise<UserPublicRow[]> {
+    return this.users.findMany(filter);
+  }
+
+  update(id: string, patch: Partial<UserData>): Promise<UserRow | null> {
+    return this.users.update(id, patch);
+  }
+
+  toggleBlock(id: string): Promise<UserRow | null> {
+    return this.users.toggleBlock(id);
+  }
+}
+
+describe('AuthService loginWithGoogle — register∥google race (S2)', () => {
+  const jwt = { sign: vi.fn(() => 'jwt-google') };
+  const verify = vi.fn<(token: string) => Promise<GoogleIdProfile>>();
+
+  const profile = (): GoogleIdProfile => ({
+    sub: 'google-sub-1',
+    email: 'michi@gmail.com',
+    emailVerified: true,
+    name: 'Michi Google',
+  });
+
+  const setup = async (users: RegisterWinsRaceRepository) => {
+    const module = await Test.createTestingModule({
+      providers: [
+        AuthService,
+        { provide: USER_REPOSITORY, useValue: users },
+        { provide: JwtService, useValue: jwt },
+        { provide: GOOGLE_TOKEN_VERIFIER, useValue: { verify } },
+      ],
+    }).compile();
+    return module.get(AuthService);
+  };
+
+  beforeEach(() => {
+    verify.mockReset();
+    jwt.sign.mockClear();
+  });
+
+  it('recomputes freshlyCreated on the 23505 re-find: the S1 revoke strip runs on the collided register row', async () => {
+    const registerHash = bcrypt.hashSync('register-pass-1', 4);
+    const users = new RegisterWinsRaceRepository('michi@gmail.com', registerHash);
+    verify.mockResolvedValue(profile());
+    const service = await setup(users);
+
+    const result = await service.loginWithGoogle('id-token-abc');
+
+    // The collided row is the one register inserted and it must be taken
+    // over exactly as a pre-existing unverified row (S1 semantics).
+    const stored = (await users.findByEmail('michi@gmail.com'))!;
+    expect(stored.isVerified).toBe(true);
+    expect(await bcrypt.compare('register-pass-1', stored.password)).toBe(false);
+    expect(stored.password).toMatch(/^\$2[aby]\$/);
+    expect(stored.password).not.toBe(registerHash);
+    expect(stored.tokenVersion).toBe(1);
+
+    // The register password can no longer authenticate.
+    await expect(
+      service.login({ email: 'michi@gmail.com', password: 'register-pass-1' }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(
+      service.login({ email: 'michi@gmail.com', password: 'register-pass-1' }),
+    ).rejects.toThrow(INVALID_CREDENTIALS);
+
+    // Google still issues a session for the collided row (current
+    // isVerified-block semantics).
+    expect(result.token).toBe('jwt-google');
+    expect(result.user.email).toBe('michi@gmail.com');
+    expect(result.user.name).toBe('Register Account');
+    expect(jwt.sign).toHaveBeenCalledWith({
+      sub: stored.id,
+      email: 'michi@gmail.com',
+      tv: 1,
+    });
   });
 });
