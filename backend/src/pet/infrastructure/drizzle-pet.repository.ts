@@ -1,16 +1,30 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { count, eq } from 'drizzle-orm';
 import type { DrizzleDb } from '../../database/database.module.js';
 import { DRIZZLE } from '../../database/database.tokens.js';
 import { petStates } from '../../db/schema.js';
 import { normalizeCoatPattern } from '../pet-rules.js';
 import {
+  PetStateCapacityError,
   PetStateMissingError,
   type PetMutate,
   type PetRepository,
   type PetStateRow,
   type PetStateWrite,
 } from '../ports/pet-repository.port.js';
+
+/**
+ * Bounded guest persistence (issue #76): the table holds at most this many
+ * guest rows by default, so flooding the public pet endpoints with fresh
+ * X-Pet-Guest-Key UUIDs cannot grow storage without bound. Legit persistence
+ * is unaffected until the cap; ops may raise it via PET_GUEST_STATE_MAX_ROWS.
+ */
+export const DEFAULT_MAX_GUEST_ROWS = 100_000;
+
+function resolveMaxGuestRows(): number {
+  const raw = Number(process.env.PET_GUEST_STATE_MAX_ROWS);
+  return Number.isInteger(raw) && raw >= 0 ? raw : DEFAULT_MAX_GUEST_ROWS;
+}
 
 type Row = typeof petStates.$inferSelect;
 
@@ -59,7 +73,11 @@ function toColumns(data: PetStateWrite, updatedAt?: Date) {
 
 @Injectable()
 export class DrizzlePetRepository implements PetRepository {
-  constructor(@Inject(DRIZZLE) private readonly db: DrizzleDb) {}
+  private readonly maxRows: number;
+
+  constructor(@Inject(DRIZZLE) private readonly db: DrizzleDb) {
+    this.maxRows = resolveMaxGuestRows();
+  }
 
   async findByGuestKey(guestKey: string): Promise<PetStateRow | null> {
     const [row] = await this.db
@@ -71,6 +89,16 @@ export class DrizzlePetRepository implements PetRepository {
   }
 
   async create(guestKey: string, data: PetStateWrite): Promise<PetStateRow> {
+    // Bounded first write (issue #76): refuse to materialize guest rows once
+    // the global cap is reached. Best effort under concurrency — simultaneous
+    // creates can transiently overshoot the cap by the number of in-flight
+    // requests — which keeps the linear per-request check cheap and every
+    // growth overall bounded.
+    const [{ n }] = await this.db
+      .select({ n: count() })
+      .from(petStates);
+    if (n >= this.maxRows) throw new PetStateCapacityError(this.maxRows);
+
     // Race-safe first write: a concurrent insert with the same guest key
     // conflicts, and this call answers the winner's row instead of failing.
     const [inserted] = await this.db

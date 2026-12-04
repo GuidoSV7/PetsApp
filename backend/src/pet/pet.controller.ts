@@ -7,7 +7,8 @@ import { PetService } from './pet.service.js';
 
 export const PET_GUEST_HEADER = 'x-pet-guest-key';
 
-/** Pet reads (and first write) 60 per minute per client; care actions are stricter. */
+/** Pet state follows a bounded guest policy (see pet.service.ts): reads never
+ * persist, first writes are capped. 60/min reads; care actions are stricter. */
 @Public()
 @Throttle({ default: { limit: 60, ttl: 60_000 } })
 @Controller('pet')
@@ -16,7 +17,7 @@ export class PetController {
 
   @Get('state')
   getState(@Headers(PET_GUEST_HEADER) guestKey: string | undefined) {
-    return this.pets.getOrCreate(guestKey);
+    return this.pets.getState(guestKey);
   }
 
   @Post('actions/:action')
