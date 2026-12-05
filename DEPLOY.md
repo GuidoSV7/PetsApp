@@ -78,6 +78,14 @@ forwards to `PETSAPP_API_INTERNAL_URL`. Prefer the public
 `NEXT_PUBLIC_PETSAPP_API_URL` ending in `/petsapp-api` so the client stays on
 the frontend host.
 
+**Required outside local development (#66):** `PETSAPP_API_INTERNAL_URL` must be
+set for every deployment (`NODE_ENV=production`, including Netlify).
+`internalApiOrigin()` (`frontend/src/lib/petsapp-api-origin.ts`) fails fast with
+an explicit configured-error when it is unset there — the frontend never falls
+back to a hardcoded external (dokploy / traefik.me) origin. Only local
+development (`NODE_ENV=development`, not on Netlify) resolves to
+`http://127.0.0.1:3001` without configuration.
+
 The runtime image sets `NODE_ENV=production`, `PORT=3000`, `HOSTNAME=0.0.0.0`
 and runs `node server.js` (Next.js `output: "standalone"`).
 

@@ -95,14 +95,32 @@ describe("server-side /admin gate in src/proxy.ts (S2)", () => {
     expect(res.headers.get("location")).toBe("http://front.invalid/account");
   });
 
-  it("lets the request through when the internal API is unreachable (client gate as defense in depth)", async () => {
+  it("redirects to /login when the internal API is unreachable — fail closed (#69)", async () => {
     const proxy = await freshProxy();
     upstream.mockRejectedValue(new Error("ECONNREFUSED"));
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const res = await proxy(adminRequest("petsapp_session=cookie-jwt"));
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe("http://front.invalid/login");
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
+  });
+
+  it("redirects to /login when the profile fetch hangs past the timeout (fail closed #69)", { timeout: 10_000 }, async () => {
+    const proxy = await freshProxy();
+    // Respects the request's abort signal the way real fetch does: the
+    // browser/server fetch rejects when AbortSignal.timeout fires.
+    upstream.mockImplementation(
+      (_url: unknown, init: { signal?: AbortSignal }) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () =>
+            reject(new Error("aborted")),
+          );
+        }),
+    );
+    const res = await proxy(adminRequest("petsapp_session=cookie-jwt"));
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe("http://front.invalid/login");
   });
 
   it("accepts the __Host- cookie name too", async () => {
