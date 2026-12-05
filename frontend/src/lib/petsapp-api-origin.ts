@@ -1,9 +1,6 @@
 /** Prefijo same-origin: el browser no habla TLS con Traefik. */
 export const API_PROXY_PREFIX = "/petsapp-api";
 
-const API_PUBLICA_DOKPLOY =
-  "https://app-hack-bluetooth-monitor-38vpk4-c29fd3-187-127-17-128.traefik.me";
-
 export function petsappPublicClientUrl(): string {
   const cruda = process.env.NEXT_PUBLIC_PETSAPP_API_URL?.trim();
   if (!cruda) return API_PROXY_PREFIX;
@@ -35,7 +32,14 @@ export function internalApiOrigin(): string {
   if (process.env.NODE_ENV === "development" && !isOnNetlify()) {
     return "http://127.0.0.1:3001";
   }
-  return API_PUBLICA_DOKPLOY;
+  // Fail fast (#66): outside local development there is no safe guess for the
+  // internal origin; a missing configuration must be explicit, never a silent
+  // host borrowed from another deploy (dokploy/traefik.me).
+  throw new Error(
+    "[origin] PETSAPP_API_INTERNAL_URL is not configured: outside local " +
+      "development the internal API origin must be set explicitly (e.g. " +
+      "http://backend:3001). Refusing to fall back to a hardcoded host.",
+  );
 }
 
 export function buildApiProxyDestination(

@@ -28,27 +28,49 @@ describe("petsappPublicClientUrl", () => {
 });
 
 describe("internalApiOrigin", () => {
+  const NODE_ENV_ORIGINAL = process.env.NODE_ENV;
+
   afterEach(() => {
     delete process.env.PETSAPP_API_INTERNAL_URL;
     delete process.env.NETLIFY;
     delete process.env.URL;
     delete process.env.SITE_NAME;
+    delete process.env.DEPLOY_URL;
+    delete process.env.DEPLOY_PRIME_URL;
+    delete process.env.CONTEXT;
+    if (NODE_ENV_ORIGINAL === undefined) {
+      delete process.env.NODE_ENV;
+    } else {
+      process.env.NODE_ENV = NODE_ENV_ORIGINAL;
+    }
   });
 
-  it("prioriza PETSAPP_API_INTERNAL_URL", () => {
+  it("prioriza PETSAPP_API_INTERNAL_URL (override explícito)", () => {
     process.env.PETSAPP_API_INTERNAL_URL = "http://backend:3001/";
+    process.env.NODE_ENV = "production";
     expect(internalApiOrigin()).toBe("http://backend:3001");
   });
 
-  it("en Netlify usa el HTTPS público del API", () => {
-    process.env.NETLIFY = "true";
-    expect(internalApiOrigin()).toContain("traefik.me");
-    expect(internalApiOrigin().startsWith("https://")).toBe(true);
+  it("en desarrollo local (no Netlify) usa 127.0.0.1:3001", () => {
+    process.env.NODE_ENV = "development";
+    expect(internalApiOrigin()).toBe("http://127.0.0.1:3001");
   });
 
-  it("detecta Netlify por URL aunque NETLIFY no sea true", () => {
+  it("fuera de desarrollo local falla rápido sin PETSAPP_API_INTERNAL_URL (#66)", () => {
+    process.env.NODE_ENV = "production";
+    expect(() => internalApiOrigin()).toThrow(/PETSAPP_API_INTERNAL_URL/);
+  });
+
+  it("en Netlify sin PETSAPP_API_INTERNAL_URL falla rápido (sin host dokploy/traefik.me)", () => {
+    process.env.NODE_ENV = "production";
+    process.env.NETLIFY = "true";
+    expect(() => internalApiOrigin()).toThrow(/PETSAPP_API_INTERNAL_URL/);
+  });
+
+  it("en desarrollo pero en Netlify falla rápido (la dev-local no cruza a Netlify)", () => {
+    process.env.NODE_ENV = "development";
     process.env.URL = "https://petsappbol.netlify.app";
-    expect(internalApiOrigin()).toContain("traefik.me");
+    expect(() => internalApiOrigin()).toThrow(/PETSAPP_API_INTERNAL_URL/);
   });
 });
 

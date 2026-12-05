@@ -44,13 +44,15 @@ export default async function proxy(req: NextRequest): Promise<NextResponse> {
     }
     return NextResponse.redirect(new URL("/account", req.url));
   } catch (error) {
-    // Backend unavailable: let the request through. The API still enforces
-    // @Roles(ADMIN) and the client AdminLayout check remains in depth.
+    // Fail closed (#69): with a session cookie but an unreachable/hung API the
+    // admin shell must never be served. The outage is logged server-side and
+    // the request is sent to /login; the API's @Roles(ADMIN) enforcement still
+    // protects every data path behind the proxy.
     console.warn(
       "[proxy] No se pudo verificar el perfil del admin:",
       error instanceof Error ? error.message : error,
     );
-    return NextResponse.next();
+    return NextResponse.redirect(new URL("/login", req.url));
   }
 }
 
