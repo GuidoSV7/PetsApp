@@ -56,7 +56,9 @@ describe('DrizzlePetRepository (PostgreSQL)', () => {
       ...pointed,
       coat: { ...pointed.coat, pattern: 'calico' as const },
     };
-    expect((await repo.mutateLocked(GUEST, () => calico)).coat).toEqual(calico.coat);
+    expect((await repo.mutateLocked(GUEST, () => calico)).coat).toEqual(
+      calico.coat,
+    );
     expect((await repo.findByGuestKey(GUEST))?.coat).toEqual(calico.coat);
   });
 
@@ -79,16 +81,22 @@ describe('DrizzlePetRepository (PostgreSQL)', () => {
     ).toEqual([{ coat_pattern: 'zebra' }]);
   });
 
-  it.each([0, 5, 37])('persists explicit balance %s instead of substituting a default', async (coins) => {
-    const repo = await fresh();
-    const snapshot = { ...initialSnapshot(), coins };
-    const created = await repo.create(GUEST, snapshot);
-    expect(created.coins).toBe(coins);
-    expect((await repo.findByGuestKey(GUEST))?.coins).toBe(coins);
-    const updated = await repo.mutateLocked(GUEST, () => ({ ...snapshot, statusKey: 'petted' }));
-    expect(updated.coins).toBe(coins);
-    expect((await repo.findByGuestKey(GUEST))?.coins).toBe(coins);
-  });
+  it.each([0, 5, 37])(
+    'persists explicit balance %s instead of substituting a default',
+    async (coins) => {
+      const repo = await fresh();
+      const snapshot = { ...initialSnapshot(), coins };
+      const created = await repo.create(GUEST, snapshot);
+      expect(created.coins).toBe(coins);
+      expect((await repo.findByGuestKey(GUEST))?.coins).toBe(coins);
+      const updated = await repo.mutateLocked(GUEST, () => ({
+        ...snapshot,
+        statusKey: 'petted',
+      }));
+      expect(updated.coins).toBe(coins);
+      expect((await repo.findByGuestKey(GUEST))?.coins).toBe(coins);
+    },
+  );
 
   it('updates coins and needs for the same guest', async () => {
     const repo = await fresh();

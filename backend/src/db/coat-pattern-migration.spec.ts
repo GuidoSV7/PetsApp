@@ -131,7 +131,11 @@ describe('coat pattern migration', () => {
       );
       await writeFile(
         join(folder, 'meta/_journal.json'),
-        JSON.stringify({ version: '7', dialect: 'postgresql', entries: [...legacyEntries, newEntry] }),
+        JSON.stringify({
+          version: '7',
+          dialect: 'postgresql',
+          entries: [...legacyEntries, newEntry],
+        }),
       );
       await migrate(fixture.db, { migrationsFolder: folder });
       const column = await client.query(

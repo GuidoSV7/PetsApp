@@ -161,7 +161,10 @@ describe('PATCH /users/me profile updates', () => {
     const res = await me(nina.id).send({ name: 'Nina G' }).expect(200);
 
     expect(res.body.name).toBe('Nina G');
-    expect(await stored(nina.id)).toMatchObject({ name: 'Nina G', isVerified: true });
+    expect(await stored(nina.id)).toMatchObject({
+      name: 'Nina G',
+      isVerified: true,
+    });
   });
 
   it('accepts only https profile image URLs or null (S10)', async () => {

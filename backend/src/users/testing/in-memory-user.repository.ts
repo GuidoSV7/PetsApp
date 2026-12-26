@@ -19,8 +19,7 @@ import type {
 } from '../ports/user-repository.port.js';
 
 /** Escapes `%`, `_` and `\` so a search term matches literally (S11). */
-const escapeLike = (input: string): string =>
-  input.replace(/[\\%_]/g, '\\$&');
+const escapeLike = (input: string): string => input.replace(/[\\%_]/g, '\\$&');
 
 /** Postgres SQLSTATE for a unique index violation. */
 const UNIQUE_VIOLATION = '23505';
@@ -122,7 +121,10 @@ export class InMemoryUserRepository implements UserRepository {
             (includeInactive !== false || row.isActive),
         )
         .sort((a, b) => (a.id < b.id ? 1 : -1))
-        .slice(offset ?? 0, limit === undefined ? undefined : (offset ?? 0) + limit)
+        .slice(
+          offset ?? 0,
+          limit === undefined ? undefined : (offset ?? 0) + limit,
+        )
         .map((row) => withoutPassword(copy(row))),
     );
   }
@@ -160,7 +162,9 @@ export class InMemoryUserRepository implements UserRepository {
   private assertEmailFree(email: string, ownId?: string): void {
     // `lower(email)` is the case-insensitively unique column (S3).
     const key = email.toLowerCase();
-    if (this.rows.some((r) => r.email.toLowerCase() === key && r.id !== ownId)) {
+    if (
+      this.rows.some((r) => r.email.toLowerCase() === key && r.id !== ownId)
+    ) {
       throw Object.assign(
         new Error('duplicate key value violates unique constraint on "email"'),
         { code: UNIQUE_VIOLATION },

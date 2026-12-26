@@ -127,7 +127,9 @@ describe('account security migration (S3, S6, S13)', () => {
 
   it('fails loudly when case-insensitive email duplicates already exist (S3)', async () => {
     const url = readTestUrl();
-    const folder = await mkdtemp(join(tmpdir(), 'petsapp-account-security-dup-'));
+    const folder = await mkdtemp(
+      join(tmpdir(), 'petsapp-account-security-dup-'),
+    );
     let run: Awaited<ReturnType<typeof startTestRun>> | undefined;
     let fixture: Awaited<ReturnType<typeof allocateFixture>> | undefined;
     try {

@@ -9,7 +9,9 @@ import { seedAdminLogLine, seedSuperAdmin } from './seed-admin-logic.js';
 /** Same cost factor as `AuthService` registration / change-password. */
 const BCRYPT_ROUNDS = 10;
 
-function requireEnv(name: 'ADMIN_EMAIL' | 'ADMIN_PASSWORD' | 'ADMIN_NAME'): string {
+function requireEnv(
+  name: 'ADMIN_EMAIL' | 'ADMIN_PASSWORD' | 'ADMIN_NAME',
+): string {
   const value = process.env[name];
   if (value === undefined || value.trim() === '') {
     throw new Error(`Missing env var: ${name}`);
@@ -33,8 +35,10 @@ async function main(): Promise<void> {
   try {
     const db = drizzle(pool, { schema });
     const users = new DrizzleUserRepository(db);
-    const result = await seedSuperAdmin(users, { email, password, name }, (plain) =>
-      bcrypt.hash(plain, BCRYPT_ROUNDS),
+    const result = await seedSuperAdmin(
+      users,
+      { email, password, name },
+      (plain) => bcrypt.hash(plain, BCRYPT_ROUNDS),
     );
 
     console.log(seedAdminLogLine(result));

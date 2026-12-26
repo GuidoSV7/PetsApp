@@ -155,7 +155,9 @@ describe('pet reliability under concurrency (HTTP)', () => {
           { provide: DRIZZLE, useValue: fixture.db },
           {
             provide: PET_REPOSITORY,
-            useValue: new VanishingPetRepository(new DrizzlePetRepository(fixture.db)),
+            useValue: new VanishingPetRepository(
+              new DrizzlePetRepository(fixture.db),
+            ),
           },
         ],
       }).compile();

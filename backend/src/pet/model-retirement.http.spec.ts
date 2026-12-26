@@ -184,7 +184,10 @@ describe('model retirement through the real application', () => {
     expect(fed.body).toEqual(fedState);
     const fedAgain = await http('post', '/pet/actions/feed', {}, true);
     expect(fedAgain.status).toBe(201);
-    const cappedState = { ...fedState, needs: { ...fedState.needs, hunger: 100 } };
+    const cappedState = {
+      ...fedState,
+      needs: { ...fedState.needs, hunger: 100 },
+    };
     expect(fedAgain.body).toEqual(cappedState);
     expect((await http('post', '/pet/actions/unknown', {}, true)).status).toBe(
       400,

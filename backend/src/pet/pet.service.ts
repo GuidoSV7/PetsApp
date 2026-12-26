@@ -27,19 +27,16 @@ import {
 
 export type PetStateDto = PetSnapshot & { mood: string };
 
-const GUEST_KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const GUEST_KEY =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 @Injectable()
 export class PetService {
-  constructor(
-    @Inject(PET_REPOSITORY) private readonly pets: PetRepository,
-  ) {}
+  constructor(@Inject(PET_REPOSITORY) private readonly pets: PetRepository) {}
 
   assertGuestKey(guestKey: string | undefined): string {
     if (!guestKey || !GUEST_KEY.test(guestKey)) {
-      throw new BadRequestException(
-        'X-Pet-Guest-Key must be a valid UUID',
-      );
+      throw new BadRequestException('X-Pet-Guest-Key must be a valid UUID');
     }
     return guestKey;
   }
@@ -61,8 +58,9 @@ export class PetService {
       throw new BadRequestException(`Unknown care action: ${actionRaw}`);
     }
     const action: CareAction = actionRaw;
-    return this.mutate(key, (current) =>
-      applyCare(this.toSnapshot(current), action).snapshot,
+    return this.mutate(
+      key,
+      (current) => applyCare(this.toSnapshot(current), action).snapshot,
     );
   }
 
