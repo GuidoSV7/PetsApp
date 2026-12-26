@@ -13,17 +13,23 @@ async function main(): Promise<void> {
     process.env,
     import.meta.dirname,
   );
-  const pool = new pg.Pool({
+  const client = new pg.Client({
     connectionString: url,
     ssl,
-    max: 1,
     connectionTimeoutMillis: 10_000,
   });
   try {
-    await migrate(drizzle(pool), { migrationsFolder });
+    await client.connect();
+    // Serialize the entire migrator, including the journal read before its
+    // transaction. This dedicated session releases the lock on disconnect,
+    // even if migration fails. All startup processes must use the same key.
+    await client.query(
+      "SELECT pg_advisory_lock(hashtextextended('petsapp:drizzle:migrate', 0))",
+    );
+    await migrate(drizzle(client), { migrationsFolder });
     console.log(`Migrations applied from ${migrationsFolder}`);
   } finally {
-    await pool.end();
+    await client.end();
   }
 }
 
