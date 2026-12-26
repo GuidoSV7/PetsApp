@@ -4,10 +4,10 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { afterEach, beforeEach, describe, it } from 'vitest';
 
-// The pool connects lazily, so AppModule boots without a reachable database.
+// This suite checks the offline case even when a working TEST_DATABASE_URL is set.
+// The separate health-ready HTTP spec covers the live database.
 process.env.JWT_SECRET ??= 'e2e-jwt-secret-of-at-least-32-characters';
-process.env.DATABASE_URL ??=
-  'postgresql://petsapp:petsapp@localhost:5432/petsapp';
+process.env.DATABASE_URL = 'postgresql://test:test@127.0.0.1:1/unreachable';
 process.env.NODE_ENV ??= 'test';
 
 const { AppModule } = await import('./../src/app.module.js');
@@ -39,7 +39,11 @@ describe('AppModule (e2e)', () => {
     return request(app.getHttpServer())
       .get('/health/ready')
       .expect(503)
-      .expect({ statusCode: 503, message: 'Database unavailable' });
+      .expect({
+        statusCode: 503,
+        message: 'Database unavailable',
+        error: 'Service Unavailable',
+      });
   });
 
   afterEach(async () => {
