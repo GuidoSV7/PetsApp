@@ -42,8 +42,7 @@ const COLUMNS = [
 ] as const;
 
 /** Escapes `%`, `_` and `\` so they match themselves (S11). */
-const escapeLike = (input: string): string =>
-  input.replace(/[\\%_]/g, '\\$&');
+const escapeLike = (input: string): string => input.replace(/[\\%_]/g, '\\$&');
 
 /** Every column except the password hash. */
 const { password: _passwordHash, ...PUBLIC_COLUMNS } = getTableColumns(users);
@@ -95,7 +94,9 @@ export class DrizzleUserRepository implements UserRepository {
     const filters: SQL[] = [];
     if (search) {
       const pattern = `%${escapeLike(search)}%`;
-      filters.push(or(ilike(users.name, pattern), ilike(users.email, pattern))!);
+      filters.push(
+        or(ilike(users.name, pattern), ilike(users.email, pattern))!,
+      );
     }
     if (includeInactive === false) filters.push(eq(users.isActive, true));
 

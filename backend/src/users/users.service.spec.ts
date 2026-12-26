@@ -29,7 +29,9 @@ describe('UsersService (in-memory repository)', () => {
         await repo.create(userData({ email: `paged${i}@example.com` }));
       }
       expect(await service.findAllComplete()).toHaveLength(100);
-      expect(await service.findAllComplete(undefined, true, 200)).toHaveLength(101);
+      expect(await service.findAllComplete(undefined, true, 200)).toHaveLength(
+        101,
+      );
     });
   });
 

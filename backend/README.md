@@ -3,6 +3,15 @@
 NestJS 12 API (ESM, strict TypeScript, Vitest) providing authentication, users
 and roles/permissions on PostgreSQL through Drizzle ORM.
 
+## Local verification
+
+Run `npm run battery` from this directory after installing dependencies. Put
+PostgreSQL 16 binaries (including `initdb` and `pg_ctl`) on PATH and run as a
+non-root user. The command creates a new loopback-only test cluster, checks
+formatting, lint, types, build and migrations, and runs Vitest and e2e. It
+stops its cluster and prints the exit code and private temporary log path.
+Only exit 0 passes. The temporary directory includes test data; keep it private.
+
 ## Modules
 
 | Module | Responsibility |

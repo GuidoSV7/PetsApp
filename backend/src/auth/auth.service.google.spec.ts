@@ -96,7 +96,9 @@ describe('AuthService loginWithGoogle', () => {
 
   it('rejects invalid Google tokens', async () => {
     verify.mockRejectedValue(new Error('bad token'));
-    await expect(service.loginWithGoogle('tok')).rejects.toThrow(GOOGLE_INVALID);
+    await expect(service.loginWithGoogle('tok')).rejects.toThrow(
+      GOOGLE_INVALID,
+    );
   });
 
   it('fails closed when Google client id is not configured', async () => {

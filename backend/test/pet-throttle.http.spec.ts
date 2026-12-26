@@ -40,7 +40,10 @@ describe('pet endpoint throttling (HTTP)', () => {
       .overrideProvider(ConfigService)
       .useValue(config)
       .overrideProvider(PG_POOL)
-      .useValue({ end: async () => undefined, query: async () => ({ rows: [] }) })
+      .useValue({
+        end: async () => undefined,
+        query: async () => ({ rows: [] }),
+      })
       .overrideProvider(DRIZZLE)
       .useValue(fixture.db)
       .compile();

@@ -108,12 +108,18 @@ export const petStates = pgTable(
     fun: integer('fun').notNull().default(80),
     energy: integer('energy').notNull().default(65),
     hygiene: integer('hygiene').notNull().default(78),
-    coatPrimary: varchar('coat_primary', { length: 7 }).notNull().default('#8a8a8e'),
+    coatPrimary: varchar('coat_primary', { length: 7 })
+      .notNull()
+      .default('#8a8a8e'),
     coatSecondary: varchar('coat_secondary', { length: 7 })
       .notNull()
       .default('#b4b4b8'),
-    coatAccent: varchar('coat_accent', { length: 7 }).notNull().default('#c9a0a8'),
-    coatPattern: varchar('coat_pattern', { length: 16 }).notNull().default('solid'),
+    coatAccent: varchar('coat_accent', { length: 7 })
+      .notNull()
+      .default('#c9a0a8'),
+    coatPattern: varchar('coat_pattern', { length: 16 })
+      .notNull()
+      .default('solid'),
     statusKey: varchar('status_key', { length: 32 }).notNull().default('idle'),
     name: varchar('name', { length: 16 }).notNull().default('Michi'),
     renameCount: integer('rename_count').notNull().default(0),

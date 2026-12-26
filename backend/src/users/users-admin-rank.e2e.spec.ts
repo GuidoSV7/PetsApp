@@ -184,7 +184,6 @@ describe('admin cannot touch equal or higher rank accounts (S2)', () => {
 
     expect((await stored(setup.admin.id)).isBlocked).toBe(false);
   });
-
 });
 
 describe('GET /admin/users paging and case-insensitive search (S11)', () => {
@@ -194,7 +193,11 @@ describe('GET /admin/users paging and case-insensitive search (S11)', () => {
   beforeAll(async () => {
     setup = await createApp(async (users) => {
       const admin = await users.create(
-        userData({ email: 'boss@example.com', password: 'h', role: UserRole.ADMIN }),
+        userData({
+          email: 'boss@example.com',
+          password: 'h',
+          role: UserRole.ADMIN,
+        }),
       );
       for (let i = 0; i < TOTAL; i += 1) {
         await users.create(
@@ -229,9 +232,7 @@ describe('GET /admin/users paging and case-insensitive search (S11)', () => {
 
     expect(idsOf(await get('?limit=1'))).toEqual([ids[0]]);
     expect(idsOf(await get('?limit=2&offset=3'))).toEqual([ids[3], ids[4]]);
-    expect(idsOf(await get('?limit=5&offset=12'))).toEqual(
-      ids.slice(12, 17),
-    );
+    expect(idsOf(await get('?limit=5&offset=12'))).toEqual(ids.slice(12, 17));
     expect(idsOf(await get('?limit=0'))).toEqual([]);
     expect(idsOf(await get('?offset=99'))).toEqual([]);
     expect(all.body[0]).toEqual(

@@ -191,7 +191,10 @@ describe('POST /auth/change-password and /auth/verify-password rate limits (S7)'
         .post('/auth/change-password')
         .set('Cookie', cookie)
         .set('Origin', ORIGIN)
-        .send({ currentPassword: 'wrong-pass', newPassword: 'renewed-secret-2' });
+        .send({
+          currentPassword: 'wrong-pass',
+          newPassword: 'renewed-secret-2',
+        });
 
     for (let attempt = 0; attempt < 5; attempt += 1) {
       await wrong().expect(401);

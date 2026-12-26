@@ -132,9 +132,9 @@ export function userReadsContract(repo: () => UserRepository): void {
         expect(await ids({ search: 'lic', includeInactive: false })).toEqual([
           alice.id,
         ]);
-        expect(await ids({ search: 'ALICE', includeInactive: false })).toEqual(
-          [alice.id],
-        );
+        expect(await ids({ search: 'ALICE', includeInactive: false })).toEqual([
+          alice.id,
+        ]);
       });
     });
   });

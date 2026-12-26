@@ -18,12 +18,21 @@ export const INITIAL_NEEDS = {
 } as const;
 
 /** Persisted identifiers: append values only; never rename, remove or reorder. */
-export const COAT_PATTERNS = ['solid', 'tabby', 'tuxedo', 'calico', 'pointed'] as const;
+export const COAT_PATTERNS = [
+  'solid',
+  'tabby',
+  'tuxedo',
+  'calico',
+  'pointed',
+] as const;
 
 export type CoatPattern = (typeof COAT_PATTERNS)[number];
 
 export function isCoatPattern(value: unknown): value is CoatPattern {
-  return typeof value === 'string' && (COAT_PATTERNS as readonly string[]).includes(value);
+  return (
+    typeof value === 'string' &&
+    (COAT_PATTERNS as readonly string[]).includes(value)
+  );
 }
 
 /** Normalize stored values only; writes must validate instead of coercing. */
@@ -180,7 +189,8 @@ export function applyCoat(
     ...snapshot,
     coat: {
       ...coat,
-      pattern: coat.pattern === undefined ? snapshot.coat.pattern : coat.pattern,
+      pattern:
+        coat.pattern === undefined ? snapshot.coat.pattern : coat.pattern,
     },
     statusKey: 'coated',
   };
