@@ -50,6 +50,13 @@
       "when": 1794369777673,
       "tag": "0006_account_security",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798280826440,
+      "tag": "0007_landing_responses",
+      "breakpoints": true
     }
   ]
 }

@@ -50,7 +50,6 @@ describe('account security migration (S3, S6, S13)', () => {
       await readFile(join(migrationsFolder, 'meta/_journal.json'), 'utf8'),
     );
     expect(journal.entries[6]).toEqual(entry);
-    expect(journal.entries).toHaveLength(7);
     expect(entry.when).toBeGreaterThan(journal.entries[5].when);
   });
 
@@ -106,7 +105,7 @@ describe('account security migration (S3, S6, S13)', () => {
       ).rejects.toMatchObject({ code: '23505' });
       // The journal records the new entry and re-running is a no-op.
       const migrations = (await client.query(journalQuery)).rows;
-      expect(migrations).toHaveLength(7);
+      expect(migrations).toHaveLength(journal.entries.length);
       expect(Number(migrations[6].created_at)).toBe(entry.when);
       await migrate(fixture.db, { migrationsFolder });
       expect((await client.query(usersQuery)).rows).toEqual(

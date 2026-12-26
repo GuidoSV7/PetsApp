@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
   boolean,
+  check,
   foreignKey,
   index,
   integer,
@@ -126,4 +127,41 @@ export const petStates = pgTable(
   ],
 );
 
-export const schema = { users, roles, userRoles, petStates };
+export const landingResponses = pgTable(
+  'landing_responses',
+  {
+    id: uuidId(),
+    audience: varchar('audience', {
+      length: 8,
+      enum: ['business', 'owner'],
+    }).notNull(),
+    name: varchar('name', { length: 100 }).notNull(),
+    email: varchar('email', { length: 254 }).notNull(),
+    category: varchar('category', { length: 80 }).notNull(),
+    message: varchar('message', { length: 1500 }).notNull(),
+    consent: boolean('consent').notNull(),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    status: varchar('status', { length: 8, enum: ['new', 'reviewed'] })
+      .notNull()
+      .default('new'),
+  },
+  (t) => [
+    pk('pk_landing_responses', t.id),
+    check('ck_landing_audience', sql`${t.audience} in ('business', 'owner')`),
+    check('ck_landing_status', sql`${t.status} in ('new', 'reviewed')`),
+    check('ck_landing_consent', sql`${t.consent} = true`),
+    index('ix_landing_created').on(t.createdAt.desc(), t.id.desc()),
+    index('ix_landing_status_created').on(
+      t.status,
+      t.createdAt.desc(),
+      t.id.desc(),
+    ),
+    index('ix_landing_audience_created').on(
+      t.audience,
+      t.createdAt.desc(),
+      t.id.desc(),
+    ),
+  ],
+);
+
+export const schema = { users, roles, userRoles, petStates, landingResponses };
